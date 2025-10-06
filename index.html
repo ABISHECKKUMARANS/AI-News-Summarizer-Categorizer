@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI News Summarizer & Categorizer</title>
+<style>
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: #f4f7fc;
+        margin: 0;
+        padding: 0;
+        color: #333;
+    }
+    header {
+        background-color: #007bff;
+        color: white;
+        padding: 15px 25px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .left-icons {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    .menu-icon {
+        font-size: 22px;
+        cursor: pointer;
+    }
+    .user-info {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .user-icon {
+        width: 35px;
+        height: 35px;
+        background: white;
+        border-radius: 50%;
+        color: #007bff;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .container {
+        max-width: 1000px;
+        margin: 30px auto;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        padding: 30px;
+    }
+    h1 {
+        text-align: center;
+        color: #007bff;
+        margin-bottom: 25px;
+    }
+    .search-box {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 25px;
+    }
+    input[type="text"] {
+        width: 60%;
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 5px 0 0 5px;
+        font-size: 16px;
+    }
+    button {
+        padding: 12px 20px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        cursor: pointer;
+        border-radius: 0 5px 5px 0;
+        font-size: 16px;
+        transition: 0.3s;
+    }
+    button:hover {
+        background-color: #0056b3;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th, td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+    th {
+        background-color: #007bff;
+        color: white;
+    }
+
+  
+    .qa-box {
+        margin-top: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .qa-box textarea {
+        width: 100%;
+        height: 80px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        resize: vertical;
+        font-size: 15px;
+        box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .qa-box button {
+        align-self: flex-start;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 15px;
+    }
+    .qa-answer {
+        margin-top: 5px;
+        font-style: italic;
+        color: #444;
+        background: #f8f9fa;
+        padding: 8px 10px;
+        border-radius: 6px;
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <div class="left-icons">
+        <span class="menu-icon">☰</span>
+        <span>AI News Summarizer & Categorizer</span>
+    </div>
+    <div class="user-info">
+        <span id="datetime"></span>
+        <div class="user-icon">U</div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="search-box">
+        <input type="text" id="keyword" placeholder="Enter keyword (e.g. AI,trending...)">
+        <button onclick="fetchNews()">Search</button>
+    </div>
+    <table id="news-table">
+        <thead>
+            <tr>
+                <th>No.</th>
+                <th>Title</th>
+                <th>Summary</th>
+                <th>Source</th>
+                <th>Ask</th>
+            </tr>
+        </thead>
+        <tbody id="news-body">
+            <tr><td colspan="5" style="text-align:center;">No news yet.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+async function fetchNews() {
+    const keyword = document.getElementById('keyword').value.trim();
+    const tbody = document.getElementById('news-body');
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">Loading...</td></tr>`;
+    try {
+        const res = await fetch(`http://127.0.0.1:8000/news?q=${encodeURIComponent(keyword)}`);
+        const data = await res.json();
+        if (data.news && data.news.length > 0) {
+            tbody.innerHTML = "";
+            data.news.forEach(article => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${article.number}</td>
+                    <td><a href="${article.url}" target="_blank">${article.title}</a></td>
+                    <td>${article.summary}</td>
+                    <td>${article.source}</td>
+                    <td>
+                        <div class="qa-box">
+                            <textarea placeholder="Ask a follow-up question..."></textarea>
+                            <button onclick="askQuestion(this)">Ask</button>
+                            <div class="qa-answer"></div>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        } else {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No news found for '${keyword}'</td></tr>`;
+        }
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:red;">Error: ${err}</td></tr>`;
+    }
+}
+
+async function askQuestion(btn) {
+    const textarea = btn.parentElement.querySelector("textarea");
+    const question = textarea.value.trim();
+    const answerBox = btn.parentElement.querySelector(".qa-answer");
+
+    if (!question) return;
+    answerBox.innerHTML = "Thinking...";
+
+    try {
+        const res = await fetch(`http://127.0.0.1:8000/ask?question=${encodeURIComponent(question)}`);
+        const data = await res.json();
+        answerBox.innerHTML = data.answer || "No answer found.";
+    } catch (err) {
+        answerBox.innerHTML = `Error: ${err}`;
+    }
+}
+
+function updateDateTime() {
+    const now = new Date();
+    document.getElementById("datetime").textContent = now.toLocaleString();
+}
+setInterval(updateDateTime, 1000);
+updateDateTime();
+</script>
+
+</body>
+</html>

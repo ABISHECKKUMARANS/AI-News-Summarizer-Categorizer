@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+requests
+pinecone-client
+langchain
+openai
+python-dotenv
